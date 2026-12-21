@@ -532,16 +532,6 @@ void exportOverdueHtml(Date today) {
 }
 
 
-// ===== STAGE 10: web page requests (interface bonus, tier 3) =====
-// library.html makes a file called requests.txt. Menu option 9 runs the requests with the same
-// functions as the console, then writes data.js which library.html reads to show the data.
-//
-// Request formats (fields are separated by |):
-//   ADDBOOK|isbn|title|author|isReference|copies
-//   ADDMEMBER|id|name
-//   ISSUE|isbn|memberId|day|month|year
-//   RETURN|isbn|memberId|day|month|year
-
 bool parseDate(string day, string month, string year, Date &result) {
     if (!isNumber(day) || !isNumber(month) || !isNumber(year)) {
         return false;
@@ -624,7 +614,6 @@ string handleRequest(string line) {
     return "Rejected: unknown or incomplete request.";
 }
 
-// runs every line of requests.txt, then empties the file so nothing runs twice
 int processRequests(string results[]) {
     ifstream in("requests.txt");
     int count = 0;
@@ -647,7 +636,6 @@ int processRequests(string results[]) {
     return count;
 }
 
-// puts a backslash before " and \ so a title cannot break the data.js file
 string jsText(string s) {
     string result = "";
     for (unsigned i = 0; i < s.size(); i++) {
@@ -683,7 +671,6 @@ void writeMembersJs(ofstream &out) {
     out << "\n],\n";
 }
 
-// only the loans that are still open, with late days and fine worked out by C++
 void writeLoansJs(ofstream &out, Date today) {
     out << "\"loans\": [";
     int written = 0;
@@ -713,3 +700,136 @@ void exportWebData(Date today, string results[], int resultCount) {
     out << "var LIB = {\n";
     out << "\"generated\": \"" << dateText(today) << "\",\n";
     out << "\"rate\": " << RATE << ", \"loanDays\": " << LOAN_DAYS << ", \"graceDays\": " << GRACE_DAYS << ",\n";
+    writeBooksJs(out);
+    writeMembersJs(out);
+    writeLoansJs(out, today);
+    out << "\"results\": [";
+    for (int i = 0; i < resultCount; i++) {
+        if (i > 0) {
+            out << ",";
+        }
+        out << "\n \"" << jsText(results[i]) << "\"";
+    }
+    out << "\n]\n};\n";
+}
+
+
+void menuAddBook() {
+    Book b;
+    b.isbn = readLine("ISBN: ");
+    b.title = readLine("Title: ");
+    b.author = readLine("Author: ");
+    b.isReference = readInt("Reference book? (0 = no, 1 = yes): ", 0, 1);
+    b.copies = readInt("Copies: ", 1, 1000);
+    string err = addBook(b);
+    if (err == "") {
+        saveAll();
+        cout << "Book added.\n";
+    } else {
+        cout << err << "\n";
+    }
+}
+
+void menuAddMember() {
+    Member m;
+    m.id = readInt("Member ID: ", 1, 999999);
+    m.name = readLine("Name: ");
+    string err = addMember(m);
+    if (err == "") {
+        saveAll();
+        cout << "Member added.\n";
+    } else {
+        cout << err << "\n";
+    }
+}
+
+void menuIssueBook() {
+    string isbn = readLine("ISBN: ");
+    int id = readInt("Member ID: ", 1, 999999);
+    Date today = readDate("Issue date:");
+    Date due;
+    string err = issueBook(isbn, id, today, due);
+    if (err == "") {
+        saveAll();
+        cout << "Issued. Due date: ";
+        printDate(due);
+        cout << "\n";
+    } else {
+        cout << "Rejected: " << err << "\n";
+    }
+}
+
+void menuReturnBook() {
+    string isbn = readLine("ISBN: ");
+    int id = readInt("Member ID: ", 1, 999999);
+    Date today = readDate("Return date:");
+    int late = 0;
+    int fine = 0;
+    string err = returnBook(isbn, id, today, late, fine);
+    if (err != "") {
+        cout << "Rejected: " << err << "\n";
+        return;
+    }
+    saveAll();
+    if (late > 0) {
+        cout << "Returned " << late << " days late. Fine: Rs " << fine << "\n";
+    } else {
+        cout << "Returned on time. No fine.\n";
+    }
+}
+
+void menuWebRequests() {
+    Date today = readDate("Today's date:");
+    string results[MAX_REQUESTS];
+    int count = processRequests(results);
+    saveAll();
+    exportWebData(today, results, count);
+    cout << count << " request(s) processed. data.js updated; refresh library.html in the browser.\n";
+    for (int i = 0; i < count; i++) {
+        cout << "  " << results[i] << "\n";
+    }
+}
+
+void showMenu() {
+    cout << "\n=== Library Management ===\n"
+         << "1. Add book        2. Add member      3. Issue book\n"
+         << "4. Return book     5. Search books    6. Overdue list\n"
+         << "7. List all books\n"
+         << "8. Export overdue HTML report\n"
+         << "9. Process web requests and refresh web page\n"
+         << "0. Exit\n";
+}
+
+int main() {
+    loadAll();
+    int choice;
+    do {
+        showMenu();
+        choice = readInt("Choice: ", 0, 9);
+
+        if (choice == 1) {
+            menuAddBook();
+        } else if (choice == 2) {
+            menuAddMember();
+        } else if (choice == 3) {
+            menuIssueBook();
+        } else if (choice == 4) {
+            menuReturnBook();
+        } else if (choice == 5) {
+            searchBooks(readLine("Search text (title, author or ISBN): "));
+        } else if (choice == 6) {
+            showOverdue(readDate("Today's date:"));
+        } else if (choice == 7) {
+            listBooks();
+        } else if (choice == 8) {
+            exportOverdueHtml(readDate("Today's date:"));
+            cout << "Saved overdue.html. Open it in a browser.\n";
+        } else if (choice == 9) {
+            menuWebRequests();
+        }
+    } while (choice != 0);
+
+    saveAll();
+    cout << "Goodbye.\n";
+    return 0;
+}
