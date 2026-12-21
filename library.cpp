@@ -104,3 +104,108 @@ string toLower(string s) {
     }
     return s;
 }
+
+//date handling
+
+bool isLeap(int year) {
+    if (year % 400 == 0) {
+        return true;
+    }
+    if (year % 100 == 0) {
+        return false;
+    }
+    if (year % 4 == 0) {
+        return true;
+    }
+    return false;
+}
+
+int daysInMonth(int month, int year) {
+    if (month == 2 && isLeap(year)) {
+        return 29;
+    }
+    int days[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    return days[month - 1];
+}
+
+bool isValidDate(Date d) {
+    if (d.year < 2000 || d.year > 2100) {
+        return false;
+    }
+    if (d.month < 1 || d.month > 12) {
+        return false;
+    }
+    if (d.day < 1 || d.day > daysInMonth(d.month, d.year)) {
+        return false;
+    }
+    return true;
+}
+
+int toDays(Date d) {
+    int total = 0;
+    for (int y = 2000; y < d.year; y++) {
+        if (isLeap(y)) {
+            total = total + 366;
+        } else {
+            total = total + 365;
+        }
+    }
+    for (int m = 1; m < d.month; m++) {
+        total = total + daysInMonth(m, d.year);
+    }
+    return total + d.day;
+}
+
+Date addDays(Date d, int n) {
+    for (int i = 0; i < n; i++) {
+        d.day++;
+        if (d.day > daysInMonth(d.month, d.year)) {
+            d.day = 1;
+            d.month++;
+        }
+        if (d.month > 12) {
+            d.month = 1;
+            d.year++;
+        }
+    }
+    return d;
+}
+
+Date makeDate(int day, int month, int year) {
+    Date d;
+    d.day = day;
+    d.month = month;
+    d.year = year;
+    return d;
+}
+
+Date readDate(string label) {
+    Date d;
+    while (true) {
+        cout << label << "\n";
+        d.day = readInt("  Day: ", 1, 31);
+        d.month = readInt("  Month: ", 1, 12);
+        d.year = readInt("  Year: ", 2000, 2100);
+        if (isValidDate(d)) {
+            return d;
+        }
+        cout << "That date does not exist. Try again.\n";
+    }
+}
+
+string dateText(Date d) {
+    string text = "";
+    if (d.day < 10) {
+        text = text + "0";
+    }
+    text = text + to_string(d.day) + "-";
+    if (d.month < 10) {
+        text = text + "0";
+    }
+    text = text + to_string(d.month) + "-" + to_string(d.year);
+    return text;
+}
+
+void printDate(Date d) {
+    cout << dateText(d);
+}
