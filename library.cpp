@@ -209,3 +209,17 @@ string dateText(Date d) {
 void printDate(Date d) {
     cout << dateText(d);
 }
+
+// twist 1
+
+int calcFine(int lateDays) {
+    if (lateDays <= 0) {
+        return 0;
+    }
+    if (lateDays <= GRACE_DAYS) {
+        return lateDays * RATE;
+    }
+    int normalPart = GRACE_DAYS * RATE;
+    int doublePart = (lateDays - GRACE_DAYS) * 2 * RATE;
+    return normalPart + doublePart;
+}
