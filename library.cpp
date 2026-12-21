@@ -51,3 +51,56 @@ Member members[MAX_MEMBERS];
 int memberCount = 0;
 Issue issues[MAX_ISSUES];
 int issueCount = 0;
+
+
+bool isNumber(string s) {
+    if (s.empty() || s.size() > 9) {
+        return false;
+    }
+    for (unsigned i = 0; i < s.size(); i++) {
+        if (s[i] < '0' || s[i] > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+int readInt(string prompt, int low, int high) {
+    string text;
+    while (true) {
+        cout << prompt;
+        if (!getline(cin, text)) {
+            exit(0);
+        }
+        if (isNumber(text)) {
+            int value = atoi(text.c_str());
+            if (value >= low && value <= high) {
+                return value;
+            }
+        }
+        cout << "Invalid input. Enter a number from " << low << " to " << high << ".\n";
+    }
+}
+
+string readLine(string prompt) {
+    string text;
+    while (true) {
+        cout << prompt;
+        if (!getline(cin, text)) {
+            exit(0);
+        }
+        if (!text.empty() && text.find('|') == string::npos) {
+            return text;
+        }
+        cout << "Text cannot be empty or contain '|'.\n";
+    }
+}
+
+string toLower(string s) {
+    for (unsigned i = 0; i < s.size(); i++) {
+        if (s[i] >= 'A' && s[i] <= 'Z') {
+            s[i] = s[i] + 32;
+        }
+    }
+    return s;
+}
