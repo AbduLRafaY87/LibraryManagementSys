@@ -1,0 +1,11 @@
+# compiled program
+library
+library.exe
+
+# files the program makes when it runs
+books.txt
+members.txt
+issues.txt
+overdue.html
+data.js
+requests.txt
