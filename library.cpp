@@ -530,3 +530,186 @@ void exportOverdueHtml(Date today) {
         << "var r=document.getElementById('t').rows;for(var i=1;i<r.length;i++)"
         << "r[i].style.display=r[i].innerText.toLowerCase().indexOf(v)>-1?'':'none';};</script></body></html>";
 }
+
+
+// ===== STAGE 10: web page requests (interface bonus, tier 3) =====
+// library.html makes a file called requests.txt. Menu option 9 runs the requests with the same
+// functions as the console, then writes data.js which library.html reads to show the data.
+//
+// Request formats (fields are separated by |):
+//   ADDBOOK|isbn|title|author|isReference|copies
+//   ADDMEMBER|id|name
+//   ISSUE|isbn|memberId|day|month|year
+//   RETURN|isbn|memberId|day|month|year
+
+bool parseDate(string day, string month, string year, Date &result) {
+    if (!isNumber(day) || !isNumber(month) || !isNumber(year)) {
+        return false;
+    }
+    result = makeDate(atoi(day.c_str()), atoi(month.c_str()), atoi(year.c_str()));
+    return isValidDate(result);
+}
+
+// runs one request line and returns a message about what happened
+string handleRequest(string line) {
+    string p[8];
+    int n = splitLine(line, p, 8);
+
+    if (p[0] == "ADDBOOK" && n == 6) {
+        if (p[1] == "" || p[2] == "" || p[3] == "") {
+            return "Rejected: text fields cannot be empty.";
+        }
+        if (!isNumber(p[4]) || !isNumber(p[5])) {
+            return "Rejected: reference and copies must be numbers.";
+        }
+        Book b;
+        b.isbn = p[1];
+        b.title = p[2];
+        b.author = p[3];
+        b.isReference = atoi(p[4].c_str());
+        b.copies = atoi(p[5].c_str());
+        if (b.isReference > 1 || b.copies < 1 || b.copies > 1000) {
+            return "Rejected: reference must be 0 or 1 and copies 1 to 1000.";
+        }
+        string err = addBook(b);
+        if (err != "") {
+            return "Rejected: " + err;
+        }
+        return "OK: book added.";
+    }
+
+    if (p[0] == "ADDMEMBER" && n == 3) {
+        if (!isNumber(p[1]) || p[2] == "") {
+            return "Rejected: invalid member details.";
+        }
+        Member m;
+        m.id = atoi(p[1].c_str());
+        m.name = p[2];
+        if (m.id < 1) {
+            return "Rejected: ID must be 1 or more.";
+        }
+        string err = addMember(m);
+        if (err != "") {
+            return "Rejected: " + err;
+        }
+        return "OK: member added.";
+    }
+
+    if ((p[0] == "ISSUE" || p[0] == "RETURN") && n == 6) {
+        Date date;
+        if (!isNumber(p[2]) || !parseDate(p[3], p[4], p[5], date)) {
+            return "Rejected: invalid member ID or date.";
+        }
+        int memberId = atoi(p[2].c_str());
+        if (p[0] == "ISSUE") {
+            Date due;
+            string err = issueBook(p[1], memberId, date, due);
+            if (err != "") {
+                return "Rejected: " + err;
+            }
+            return "OK: issued, due " + dateText(due) + ".";
+        }
+        int late = 0;
+        int fine = 0;
+        string err = returnBook(p[1], memberId, date, late, fine);
+        if (err != "") {
+            return "Rejected: " + err;
+        }
+        if (late < 0) {
+            late = 0;
+        }
+        return "OK: returned, " + to_string(late) + " days late, fine Rs " + to_string(fine) + ".";
+    }
+
+    return "Rejected: unknown or incomplete request.";
+}
+
+// runs every line of requests.txt, then empties the file so nothing runs twice
+int processRequests(string results[]) {
+    ifstream in("requests.txt");
+    int count = 0;
+    string line;
+    while (count < MAX_REQUESTS && getline(in, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') {
+            line.erase(line.size() - 1);          // Windows adds an extra \r at the end of a line
+        }
+        if (line.empty()) {
+            continue;
+        }
+        results[count] = line + "  ->  " + handleRequest(line);
+        count++;
+    }
+    if (count == MAX_REQUESTS && getline(in, line)) {
+        cout << "Only the first " << MAX_REQUESTS << " requests were run. Send the rest again.\n";
+    }
+    in.close();
+    ofstream clearFile("requests.txt");
+    return count;
+}
+
+// puts a backslash before " and \ so a title cannot break the data.js file
+string jsText(string s) {
+    string result = "";
+    for (unsigned i = 0; i < s.size(); i++) {
+        if (s[i] == '"' || s[i] == '\\') {
+            result = result + '\\';
+        }
+        result = result + s[i];
+    }
+    return result;
+}
+
+void writeBooksJs(ofstream &out) {
+    out << "\"books\": [";
+    for (int i = 0; i < bookCount; i++) {
+        if (i > 0) {
+            out << ",";
+        }
+        out << "\n {\"isbn\":\"" << jsText(books[i].isbn) << "\",\"title\":\"" << jsText(books[i].title)
+            << "\",\"author\":\"" << jsText(books[i].author) << "\",\"reference\":" << books[i].isReference
+            << ",\"copies\":" << books[i].copies << "}";
+    }
+    out << "\n],\n";
+}
+
+void writeMembersJs(ofstream &out) {
+    out << "\"members\": [";
+    for (int i = 0; i < memberCount; i++) {
+        if (i > 0) {
+            out << ",";
+        }
+        out << "\n {\"id\":" << members[i].id << ",\"name\":\"" << jsText(members[i].name) << "\"}";
+    }
+    out << "\n],\n";
+}
+
+// only the loans that are still open, with late days and fine worked out by C++
+void writeLoansJs(ofstream &out, Date today) {
+    out << "\"loans\": [";
+    int written = 0;
+    for (int i = 0; i < issueCount; i++) {
+        if (issues[i].returnDate.year != 0) {
+            continue;
+        }
+        int b = findBook(issues[i].isbn);
+        int m = findMember(issues[i].memberId);
+        int late = toDays(today) - toDays(issues[i].dueDate);
+        if (late < 0) {
+            late = 0;
+        }
+        if (written > 0) {
+            out << ",";
+        }
+        out << "\n {\"member\":\"" << jsText(members[m].name) << "\",\"title\":\"" << jsText(books[b].title)
+            << "\",\"isbn\":\"" << jsText(issues[i].isbn) << "\",\"due\":\"" << dateText(issues[i].dueDate)
+            << "\",\"late\":" << late << ",\"fine\":" << calcFine(late) << "}";
+        written++;
+    }
+    out << "\n],\n";
+}
+
+void exportWebData(Date today, string results[], int resultCount) {
+    ofstream out("data.js");
+    out << "var LIB = {\n";
+    out << "\"generated\": \"" << dateText(today) << "\",\n";
+    out << "\"rate\": " << RATE << ", \"loanDays\": " << LOAN_DAYS << ", \"graceDays\": " << GRACE_DAYS << ",\n";
