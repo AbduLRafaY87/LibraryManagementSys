@@ -442,3 +442,62 @@ string returnBook(string isbn, int memberId, Date today, int &lateOut, int &fine
     }
     return "No open issue found for this book and member.";
 }
+
+
+void listBooks() {
+    cout << left << setw(15) << "ISBN" << setw(28) << "Title" << setw(20) << "Author"
+         << setw(6) << "Type" << "Copies\n";
+    for (int i = 0; i < bookCount; i++) {
+        cout << left << setw(15) << books[i].isbn << setw(28) << books[i].title << setw(20) << books[i].author;
+        if (books[i].isReference == 1) {
+            cout << setw(6) << "Ref";
+        } else {
+            cout << setw(6) << "Norm";
+        }
+        cout << books[i].copies << "\n";
+    }
+    if (bookCount == 0) {
+        cout << "(no books yet)\n";
+    }
+}
+
+// titles and authors are not sorted so this checks every book
+void searchBooks(string text) {
+    string lowerText = toLower(text);
+    int found = 0;
+    for (int i = 0; i < bookCount; i++) {
+        bool inTitle = toLower(books[i].title).find(lowerText) != string::npos;
+        bool inAuthor = toLower(books[i].author).find(lowerText) != string::npos;
+        if (inTitle || inAuthor || books[i].isbn == text) {
+            cout << books[i].isbn << " | " << books[i].title << " | " << books[i].author
+                 << " | copies: " << books[i].copies;
+            if (books[i].isReference == 1) {
+                cout << " | REFERENCE";
+            }
+            cout << "\n";
+            found++;
+        }
+    }
+    if (found == 0) {
+        cout << "No matching books.\n";
+    }
+}
+
+void showOverdue(Date today) {
+    int count = 0;
+    for (int i = 0; i < issueCount; i++) {
+        bool stillOut = issues[i].returnDate.year == 0;
+        if (stillOut && toDays(today) > toDays(issues[i].dueDate)) {
+            int b = findBook(issues[i].isbn);
+            int m = findMember(issues[i].memberId);
+            int late = toDays(today) - toDays(issues[i].dueDate);
+            cout << members[m].name << " has '" << books[b].title << "', due ";
+            printDate(issues[i].dueDate);
+            cout << ", " << late << " days late, fine so far Rs " << calcFine(late) << "\n";
+            count++;
+        }
+    }
+    if (count == 0) {
+        cout << "No overdue books.\n";
+    }
+}
