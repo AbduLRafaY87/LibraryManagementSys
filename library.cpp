@@ -362,3 +362,83 @@ void loadAll() {
     loadMembers();
     loadIssues();
 }
+
+
+string addBook(Book b) {
+    if (bookCount >= MAX_BOOKS) {
+        return "Book list is full.";
+    }
+    if (findBook(b.isbn) != -1) {
+        return "A book with this ISBN already exists.";
+    }
+    int i = bookCount - 1;
+    while (i >= 0 && books[i].isbn > b.isbn) {
+        books[i + 1] = books[i];      // move bigger isbns one place to the right
+        i--;
+    }
+    books[i + 1] = b;
+    bookCount++;
+    return "";
+}
+
+string addMember(Member m) {
+    if (memberCount >= MAX_MEMBERS) {
+        return "Member list is full.";
+    }
+    if (findMember(m.id) != -1) {
+        return "That member ID already exists.";
+    }
+    members[memberCount] = m;
+    memberCount++;
+    return "";
+}
+
+string issueBook(string isbn, int memberId, Date today, Date &dueOut) {
+    int b = findBook(isbn);
+    int m = findMember(memberId);
+    if (b == -1 || m == -1) {
+        return "Book or member not found.";
+    }
+    if (books[b].isReference == 1) {                       // T2
+        return "Reference books cannot be issued.";
+    }
+    if (books[b].copies == 0) {
+        return "No copies available.";
+    }
+    for (int i = 0; i < issueCount; i++) {
+        if (issues[i].isbn == isbn && issues[i].memberId == memberId && issues[i].returnDate.year == 0) {
+            return "This member already holds this book.";
+        }
+    }
+    if (issueCount >= MAX_ISSUES) {
+        return "Issue list is full.";
+    }
+
+    issues[issueCount].isbn = isbn;
+    issues[issueCount].memberId = memberId;
+    issues[issueCount].issueDate = today;
+    issues[issueCount].dueDate = addDays(today, LOAN_DAYS);
+    issues[issueCount].returnDate = makeDate(0, 0, 0);     // not returned yet
+    issues[issueCount].fine = 0;
+    dueOut = issues[issueCount].dueDate;
+    issueCount++;
+    books[b].copies--;
+    return "";
+}
+
+string returnBook(string isbn, int memberId, Date today, int &lateOut, int &fineOut) {
+    for (int i = 0; i < issueCount; i++) {
+        if (issues[i].isbn == isbn && issues[i].memberId == memberId && issues[i].returnDate.year == 0) {
+            if (toDays(today) < toDays(issues[i].issueDate)) {
+                return "Return date is before the issue date.";
+            }
+            issues[i].returnDate = today;
+            lateOut = toDays(today) - toDays(issues[i].dueDate);
+            fineOut = calcFine(lateOut);
+            issues[i].fine = fineOut;
+            books[findBook(isbn)].copies++;
+            return "";
+        }
+    }
+    return "No open issue found for this book and member.";
+}
