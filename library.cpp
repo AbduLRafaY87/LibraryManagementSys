@@ -501,3 +501,32 @@ void showOverdue(Date today) {
         cout << "No overdue books.\n";
     }
 }
+
+
+void exportOverdueHtml(Date today) {
+    ofstream out("overdue.html");
+    out << "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Overdue report</title>"
+        << "<style>body{font-family:sans-serif;margin:30px}table{border-collapse:collapse;width:100%}"
+        << "th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#14213d;color:#fff}"
+        << ".hot{background:#fde2e0}</style></head><body>"
+        << "<h2>Overdue books as of " << dateText(today) << "</h2>"
+        << "<input id='q' placeholder='Search member, title or ISBN' style='padding:8px;width:300px;margin-bottom:12px'>"
+        << "<table id='t'><tr><th>Member</th><th>Title</th><th>ISBN</th><th>Days late</th><th>Fine (Rs)</th></tr>";
+    for (int i = 0; i < issueCount; i++) {
+        bool stillOut = issues[i].returnDate.year == 0;
+        if (stillOut && toDays(today) > toDays(issues[i].dueDate)) {
+            int b = findBook(issues[i].isbn);
+            int m = findMember(issues[i].memberId);
+            int late = toDays(today) - toDays(issues[i].dueDate);
+            out << "<tr";
+            if (late > GRACE_DAYS) {
+                out << " class='hot'";      // more than 14 days late is shaded red
+            }
+            out << "><td>" << members[m].name << "</td><td>" << books[b].title << "</td><td>" << issues[i].isbn
+                << "</td><td>" << late << "</td><td>" << calcFine(late) << "</td></tr>";
+        }
+    }
+    out << "</table><script>document.getElementById('q').oninput=function(){var v=this.value.toLowerCase();"
+        << "var r=document.getElementById('t').rows;for(var i=1;i<r.length;i++)"
+        << "r[i].style.display=r[i].innerText.toLowerCase().indexOf(v)>-1?'':'none';};</script></body></html>";
+}
