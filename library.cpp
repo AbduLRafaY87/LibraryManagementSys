@@ -252,3 +252,113 @@ int findMember(int id) {
     }
     return -1;
 }
+
+
+// cuts a line at every | 
+int splitLine(string line, string parts[], int maxParts) {
+    int count = 0;
+    string piece = "";
+    for (unsigned i = 0; i < line.size(); i++) {
+        if (line[i] == '|') {
+            if (count < maxParts) {
+                parts[count] = piece;
+                count++;
+            }
+            piece = "";
+        } else {
+            piece = piece + line[i];
+        }
+    }
+    if (count < maxParts) {
+        parts[count] = piece;
+        count++;
+    }
+    return count;
+}
+
+void saveBooks() {
+    ofstream out("books.txt");
+    for (int i = 0; i < bookCount; i++) {
+        out << books[i].isbn << "|" << books[i].title << "|" << books[i].author << "|"
+            << books[i].isReference << "|" << books[i].copies << "\n";
+    }
+}
+
+void saveMembers() {
+    ofstream out("members.txt");
+    for (int i = 0; i < memberCount; i++) {
+        out << members[i].id << "|" << members[i].name << "\n";
+    }
+}
+
+void saveIssues() {
+    ofstream out("issues.txt");
+    for (int i = 0; i < issueCount; i++) {
+        out << issues[i].isbn << "|" << issues[i].memberId << "|"
+            << issues[i].issueDate.day << "|" << issues[i].issueDate.month << "|" << issues[i].issueDate.year << "|"
+            << issues[i].dueDate.day << "|" << issues[i].dueDate.month << "|" << issues[i].dueDate.year << "|"
+            << issues[i].returnDate.day << "|" << issues[i].returnDate.month << "|" << issues[i].returnDate.year << "|"
+            << issues[i].fine << "\n";
+    }
+}
+
+void saveAll() {
+    saveBooks();
+    saveMembers();
+    saveIssues();
+}
+
+void loadBooks() {
+    ifstream in("books.txt");      // if the file does not exist yet, nothing is loaded
+    string line;
+    string parts[12];
+    while (bookCount < MAX_BOOKS && getline(in, line)) {
+        int n = splitLine(line, parts, 12);
+        if (n == 5) {              // lines with the wrong number of fields are skipped
+            books[bookCount].isbn = parts[0];
+            books[bookCount].title = parts[1];
+            books[bookCount].author = parts[2];
+            books[bookCount].isReference = atoi(parts[3].c_str());
+            books[bookCount].copies = atoi(parts[4].c_str());
+            bookCount++;
+        }
+    }
+}
+
+void loadMembers() {
+    ifstream in("members.txt");
+    string line;
+    string parts[12];
+    while (memberCount < MAX_MEMBERS && getline(in, line)) {
+        int n = splitLine(line, parts, 12);
+        if (n == 2) {
+            members[memberCount].id = atoi(parts[0].c_str());
+            members[memberCount].name = parts[1];
+            memberCount++;
+        }
+    }
+}
+
+void loadIssues() {
+    ifstream in("issues.txt");
+    string line;
+    string parts[12];
+    while (issueCount < MAX_ISSUES && getline(in, line)) {
+        int n = splitLine(line, parts, 12);
+        if (n == 12) {
+            issues[issueCount].isbn = parts[0];
+            issues[issueCount].memberId = atoi(parts[1].c_str());
+            issues[issueCount].issueDate = makeDate(atoi(parts[2].c_str()), atoi(parts[3].c_str()), atoi(parts[4].c_str()));
+            issues[issueCount].dueDate = makeDate(atoi(parts[5].c_str()), atoi(parts[6].c_str()), atoi(parts[7].c_str()));
+            issues[issueCount].returnDate = makeDate(atoi(parts[8].c_str()), atoi(parts[9].c_str()), atoi(parts[10].c_str()));
+            issues[issueCount].fine = atoi(parts[11].c_str());
+            issueCount++;
+        }
+    }
+}
+
+void loadAll() {
+    loadBooks();
+    loadMembers();
+    loadIssues();
+}
