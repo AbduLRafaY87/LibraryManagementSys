@@ -223,3 +223,32 @@ int calcFine(int lateDays) {
     int doublePart = (lateDays - GRACE_DAYS) * 2 * RATE;
     return normalPart + doublePart;
 }
+
+
+// binary search
+
+int findBook(string isbn) {
+    int low = 0;
+    int high = bookCount - 1;
+    while (low <= high) {
+        int mid = (low + high) / 2;
+        if (books[mid].isbn == isbn) {
+            return mid;
+        }
+        if (books[mid].isbn < isbn) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return -1;
+}
+
+int findMember(int id) {
+    for (int i = 0; i < memberCount; i++) {
+        if (members[i].id == id) {
+            return i;
+        }
+    }
+    return -1;
+}
